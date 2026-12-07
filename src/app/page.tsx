@@ -2229,7 +2229,8 @@ export default function Home() {
               <div
                 className="relative flex-shrink-0"
                 style={{ width: "48px" }}
-                role="separator"
+                // ドラッグする区切りではなくボタンの集まりなので、separatorではなくgroupにする
+                role="group"
                 aria-label="レイアウト調整"
               >
                 {/* Layout preset buttons - Top positioned */}
@@ -2616,7 +2617,8 @@ export default function Home() {
                     </div>
                   )}
                 </div>
-                <div className="flex-1 overflow-y-auto">
+                {/* 中にフォーカスできる要素が無いときもキーボードでスクロールできるようにする */}
+                <div className="flex-1 overflow-y-auto" tabIndex={0}>
                   {/* Error state */}
                   {error && (
                     <ErrorAlert message={error} onClose={() => setError(null)} />
@@ -3073,7 +3075,8 @@ export default function Home() {
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto px-6 py-6 bg-theme-modal-content">
+            {/* 本文だけのタブではフォーカスできる要素が無いので、キーボードでスクロールできるようにする */}
+            <div className="flex-1 overflow-y-auto px-6 py-6 bg-theme-modal-content" tabIndex={0}>
 
               {/* ── 医療カルテ tab ── */}
               {helpTab === "medical" && (
