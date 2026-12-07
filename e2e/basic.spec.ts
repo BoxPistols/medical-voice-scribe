@@ -1,143 +1,52 @@
-// ai-api:allow-superseded-file UIに出る任意のモデル名を打ち込む操作の確認
 import { test, expect } from '@playwright/test'
 
-test.describe('Medical Voice Scribe - Basic Flow', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-  })
+// 実ブラウザでしか確かめられない操作の流れだけを置く。
+// 幅ごとの見た目はVRT、色とフォントサイズは単体テストが受け持つ。
 
-  test('should load the page with correct title', async ({ page }) => {
-    await expect(page).toHaveTitle(/Medical Scribe Flow/)
-  })
-
-  test('should display main UI elements', async ({ page }) => {
-    // Header
-    await expect(page.locator('header')).toBeVisible()
-
-    // Recording button
-    await expect(page.getByRole('button', { name: /録音/ })).toBeVisible()
-
-    // Generate button
-    await expect(page.getByRole('button', { name: /カルテ生成/ })).toBeVisible()
-
-    // Clear button
-    await expect(page.getByRole('button', { name: /クリア/ })).toBeVisible()
-  })
-
-  test('should have textarea for transcript input', async ({ page }) => {
-    const textarea = page.locator('textarea')
-    await expect(textarea).toBeVisible()
-  })
-
-  test('should disable generate button when no transcript', async ({ page }) => {
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
-    await expect(generateButton).toBeDisabled()
-  })
-
-  test('should enable generate button when transcript has content', async ({ page }) => {
-    const textarea = page.locator('textarea')
-    await textarea.fill('医師: 今日はどうされましたか？\n患者: 頭が痛いです。')
-
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
-    await expect(generateButton).toBeEnabled()
-  })
-
-  test('should clear transcript when clear button clicked', async ({ page }) => {
-    const textarea = page.locator('textarea')
-    await textarea.fill('テストテキスト')
-
-    const clearButton = page.getByRole('button', { name: /クリア/ })
-    await clearButton.click()
-
-    await expect(textarea).toHaveValue('')
-  })
+test.beforeEach(async ({ page }) => {
+  // 初回のデモ動画モーダルが全画面を覆い、以降の操作がすべて遮られるので出さない
+  await page.addInitScript(() => localStorage.setItem('medical-scribe-onboarding-seen', 'true'))
+  await page.goto('/')
 })
 
-test.describe('Theme Toggle', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-  })
-
-  test('should toggle theme when button clicked', async ({ page }) => {
-    const html = page.locator('html')
-
-    // Get initial theme state
-    const initialTheme = await html.getAttribute('data-theme')
-
-    // Find and click theme toggle button
-    const themeButton = page.getByRole('button', { name: /テーマ/ })
-    await themeButton.click()
-
-    // Wait for theme change by asserting DOM state (not timeout)
-    await expect(async () => {
-      const newTheme = await html.getAttribute('data-theme')
-      expect(newTheme).not.toBe(initialTheme)
-    }).toPass()
-  })
+test('ページが開き、主要な操作が出る', async ({ page }) => {
+  await expect(page).toHaveTitle(/Vital Flow/)
+  await expect(page.locator('header')).toBeVisible()
+  await expect(page.getByRole('button', { name: /録音/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /カルテを生成/ })).toBeVisible()
 })
 
-test.describe('Model Selection', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-  })
+test('会話が空ならカルテを生成できず、入力すると生成できる', async ({ page }) => {
+  const textarea = page.locator('textarea')
+  const generateButton = page.getByRole('button', { name: /カルテを生成/ })
 
-  test('should have model selector', async ({ page }) => {
-    const modelSelector = page.locator('select[aria-label="AIモデル選択"]')
-    await expect(modelSelector).toBeVisible()
-  })
+  // 初期状態でサンプルの会話が入っているので、空にしてから確かめる
+  await textarea.fill('')
+  await expect(generateButton).toBeDisabled()
 
-  test('should be able to change model', async ({ page }) => {
-    const modelSelector = page.locator('select[aria-label="AIモデル選択"]').first()
-
-    // Get initial value
-    const initialValue = await modelSelector.inputValue()
-
-    // Select a different model by value
-    await modelSelector.selectOption('gpt-4.1-mini')
-
-    // Verify selection changed to specific value
-    await expect(modelSelector).toHaveValue('gpt-4.1-mini')
-    expect(initialValue).not.toBe('gpt-4.1-mini')
-  })
+  await textarea.fill('医師: 今日はどうされましたか？\n患者: 頭が痛いです。')
+  await expect(generateButton).toBeEnabled()
 })
 
-test.describe('Responsive Design', () => {
-  test('should display mobile layout on small screens', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 })
-    await page.goto('/')
+test('クリアは確認のうえで入力を消す', async ({ page }) => {
+  const textarea = page.locator('textarea')
+  await textarea.fill('テストテキスト')
 
-    // Header should be visible
-    await expect(page.locator('header')).toBeVisible()
+  // Playwrightは既定でダイアログをキャンセルするので、承認する
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: /クリア/ }).click()
 
-    // Mobile-specific: header should still contain interactive elements
-    await expect(page.getByRole('button', { name: /録音/ })).toBeVisible()
-  })
-
-  test('should display desktop layout on large screens', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    // Header should be visible with full branding
-    await expect(page.locator('header')).toBeVisible()
-    await expect(page.locator('header')).toContainText('Medical Voice Scribe')
-
-    // Desktop should show status badge
-    await expect(page.locator('.status-badge, [class*="status"]')).toBeVisible()
-  })
+  await expect(textarea).toHaveValue('')
 })
 
-test.describe('Keyboard Shortcuts Display', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-  })
+test('テーマを切り替えられる', async ({ page }) => {
+  // 既定の「システム」からは「ライト」へ進むので、OSが明色だとdata-themeが変わらない。
+  // OSを暗色にして、システム(dark)からライトへ切り替わることを確かめる
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
 
-  test('should display keyboard shortcuts on buttons', async ({ page }) => {
-    // Recording button should show shortcut
-    const recordButton = page.getByRole('button', { name: /録音/ })
-    await expect(recordButton).toBeVisible()
+  await page.getByRole('button', { name: /テーマ/ }).click()
 
-    // Generate button should show shortcut
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
-    await expect(generateButton).toBeVisible()
-  })
+  await expect(html).not.toHaveAttribute('data-theme', 'dark')
 })

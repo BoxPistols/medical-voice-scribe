@@ -58,3 +58,6 @@ storybook-static
 # Playwrightの実行結果
 test-results/
 playwright-report/
+
+# Next.jsのビルドが自動で書き出すエージェント向けの案内
+AGENTS.md

@@ -3,3 +3,7 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+
+# Storybook 10は0.7系を指定するが、0.7系は脆弱性のあるglob 13に依存する。0.9系はtinyglobbyに置き換わっている
+overrides:
+  "@joshwooding/vite-plugin-react-docgen-typescript": 0.9.1
