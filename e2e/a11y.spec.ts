@@ -50,6 +50,11 @@ async function openHelpModal(page: import('@playwright/test').Page) {
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
+// 初回のデモ動画モーダルが全画面を覆い、以降の操作がすべて遮られるので出さない
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('medical-scribe-onboarding-seen', 'true'));
+});
+
 test.describe('アクセシビリティ – axe 自動スキャン', () => {
   test('トップページ – WCAG 2.0 AA critical/serious 違反がないこと', async ({ page }) => {
     await page.goto('/');
@@ -202,8 +207,8 @@ test.describe('Clock Mode – ポモドーロ UI', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.waitForSelector('header', { state: 'visible' });
-    // ヘッダーの「時計」タブをクリック
-    await page.getByRole('button', { name: '時計', exact: true }).click();
+    // ヘッダーの「時計」タブをクリック。aria-labelは「時計モードに切替」
+    await page.getByRole('button', { name: '時計モードに切替', exact: true }).click();
     // ポモドーロボタンが表示されるまで待つ
     await expect(page.getByRole('button', { name: 'ポモドーロ', exact: true })).toBeVisible();
   });

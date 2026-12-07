@@ -1,13 +1,18 @@
 // ai-api:allow-superseded-file UIに出る任意のモデル名を打ち込む操作の確認
 import { test, expect } from '@playwright/test'
 
+// 初回のデモ動画モーダルが全画面を覆い、以降の操作がすべて遮られるので出さない
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('medical-scribe-onboarding-seen', 'true'))
+})
+
 test.describe('Medical Voice Scribe - Basic Flow', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
   })
 
   test('should load the page with correct title', async ({ page }) => {
-    await expect(page).toHaveTitle(/Medical Scribe Flow/)
+    await expect(page).toHaveTitle(/Vital Flow/)
   })
 
   test('should display main UI elements', async ({ page }) => {
@@ -18,7 +23,7 @@ test.describe('Medical Voice Scribe - Basic Flow', () => {
     await expect(page.getByRole('button', { name: /録音/ })).toBeVisible()
 
     // Generate button
-    await expect(page.getByRole('button', { name: /カルテ生成/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /カルテを生成/ })).toBeVisible()
 
     // Clear button
     await expect(page.getByRole('button', { name: /クリア/ })).toBeVisible()
@@ -30,7 +35,9 @@ test.describe('Medical Voice Scribe - Basic Flow', () => {
   })
 
   test('should disable generate button when no transcript', async ({ page }) => {
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
+    // 初期状態でサンプルの会話が入っているので、空にしてから確かめる
+    await page.locator('textarea').fill('')
+    const generateButton = page.getByRole('button', { name: /カルテを生成/ })
     await expect(generateButton).toBeDisabled()
   })
 
@@ -38,7 +45,7 @@ test.describe('Medical Voice Scribe - Basic Flow', () => {
     const textarea = page.locator('textarea')
     await textarea.fill('医師: 今日はどうされましたか？\n患者: 頭が痛いです。')
 
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
+    const generateButton = page.getByRole('button', { name: /カルテを生成/ })
     await expect(generateButton).toBeEnabled()
   })
 
@@ -46,6 +53,8 @@ test.describe('Medical Voice Scribe - Basic Flow', () => {
     const textarea = page.locator('textarea')
     await textarea.fill('テストテキスト')
 
+    // 削除の確認ダイアログを承認する。Playwrightは既定でダイアログを閉じる(キャンセル扱い)
+    page.once('dialog', (dialog) => dialog.accept())
     const clearButton = page.getByRole('button', { name: /クリア/ })
     await clearButton.click()
 
@@ -59,7 +68,11 @@ test.describe('Theme Toggle', () => {
   })
 
   test('should toggle theme when button clicked', async ({ page }) => {
+    // 既定の「システム」からは「ライト」へ進むので、OSが明色だとdata-themeが変わらない。
+    // OSを暗色にして、システム(dark)からライトへ切り替わることを確かめる
+    await page.emulateMedia({ colorScheme: 'dark' })
     const html = page.locator('html')
+    await expect(html).toHaveAttribute('data-theme', 'dark')
 
     // Get initial theme state
     const initialTheme = await html.getAttribute('data-theme')
@@ -82,22 +95,23 @@ test.describe('Model Selection', () => {
   })
 
   test('should have model selector', async ({ page }) => {
-    const modelSelector = page.locator('select[aria-label="AIモデル選択"]')
+    // 狭い幅向けの選択欄も同じラベルで描画されているので、表示中の1つ目を見る
+    const modelSelector = page.locator('select[aria-label="AIモデル選択"]').first()
     await expect(modelSelector).toBeVisible()
   })
 
   test('should be able to change model', async ({ page }) => {
     const modelSelector = page.locator('select[aria-label="AIモデル選択"]').first()
 
-    // Get initial value
-    const initialValue = await modelSelector.inputValue()
+    // 選択肢はAPIキーのあるプロバイダーで変わるので、固定のモデル名は使わず最後の選択肢を選ぶ
+    const values = await modelSelector
+      .locator('option')
+      .evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))
+    expect(values.length).toBeGreaterThan(0)
+    const target = values[values.length - 1]
 
-    // Select a different model by value
-    await modelSelector.selectOption('gpt-4.1-mini')
-
-    // Verify selection changed to specific value
-    await expect(modelSelector).toHaveValue('gpt-4.1-mini')
-    expect(initialValue).not.toBe('gpt-4.1-mini')
+    await modelSelector.selectOption(target)
+    await expect(modelSelector).toHaveValue(target)
   })
 })
 
@@ -122,7 +136,7 @@ test.describe('Responsive Design', () => {
     await expect(page.locator('header')).toContainText('Medical Voice Scribe')
 
     // Desktop should show status badge
-    await expect(page.locator('.status-badge, [class*="status"]')).toBeVisible()
+    await expect(page.locator('header').getByText('待機中', { exact: true })).toBeVisible()
   })
 })
 
@@ -137,7 +151,7 @@ test.describe('Keyboard Shortcuts Display', () => {
     await expect(recordButton).toBeVisible()
 
     // Generate button should show shortcut
-    const generateButton = page.getByRole('button', { name: /カルテ生成/ })
+    const generateButton = page.getByRole('button', { name: /カルテを生成/ })
     await expect(generateButton).toBeVisible()
   })
 })
