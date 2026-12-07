@@ -97,7 +97,7 @@ test.describe('アクセシビリティ – axe 自動スキャン', () => {
 });
 
 test.describe('コントラスト – Modal Header', () => {
-  test.beforeEach(openHelpModal);
+  test.beforeEach(async ({ page }) => openHelpModal(page));
 
   test('ヘッダータイトル – WCAG AA 大テキスト 3:1 以上', async ({ page }) => {
     const title  = page.locator('#help-modal-title');

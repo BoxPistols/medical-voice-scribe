@@ -12,13 +12,14 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/test/setup.ts', './vitest.setup.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
+          // jsdom向けのモックを実ブラウザで動くstorybookへ持ち込まないよう、unitだけに当てる
+          setupFiles: ['./src/test/setup.ts', './vitest.setup.ts'],
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: ['e2e/**', 'node_modules/**'],
         },
